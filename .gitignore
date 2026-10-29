@@ -1,0 +1,15 @@
+# Datasets & model weights
+dataset/
+*.h5
+*.keras
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# IDE & Jupyter
+.idea/
+.ipynb_checkpoints/
