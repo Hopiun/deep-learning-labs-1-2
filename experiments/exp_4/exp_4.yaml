@@ -1,0 +1,27 @@
+# оптимізовано архітектуру моделі, склад скритих шарів: 512-256-128
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 512, activation: relu, use_bias: true }
+  - dense: { units: 256, activation: relu, use_bias: true }
+  - dense: { units: 128, activation: relu, use_bias: true }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.9, nesterov: true } # зменшено momentum до оптимального значення
+  learning_rate: 0.01 # зменшено на 0.03
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 25
+  batch_size: 128 # збільшено на 28
+  validation_split: 0.15
+  verbose: 0
+
+evaluate:
+  batch_size: 128
+  verbose: 0

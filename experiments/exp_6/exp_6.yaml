@@ -1,0 +1,29 @@
+# структура ідентична мережі exp_4.yaml, додано L2 регуляризацію для всіх скритих шарів
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 512, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.001 } } }
+  - dense: { units: 256, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.001 } } }
+  - dense: { units: 128, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.001 } } }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.9, nesterov: true }
+  learning_rate: 0.05 # підвищено на 0.04, для сприяння умов early stopping
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 50 # збільшено у 2 рази
+  batch_size: 128
+  validation_split: 0.15
+  verbose: 0
+  callbacks:
+    - early_stopping: { patience: 5, min_delta: 0.001 } # застосовано early stopping
+
+evaluate:
+  batch_size: 128
+  verbose: 0

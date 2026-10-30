@@ -1,0 +1,32 @@
+# додано два dropout шари між іншими скритими
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 512, activation: relu, use_bias: true }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 256, activation: relu, use_bias: true }
+  - dropout: { rate: 0.2 }
+  - dense: { units: 128, activation: relu, use_bias: true }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    adam: { beta_1: 0.9, beta_2: 0.999, epsilon: 1.0e-8, amsgrad: true } # замість sgd
+  learning_rate:
+    exponential_decay: { initial: 0.01, factor: 0.5, every_epochs: 5 }
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 30 # збільшено на 5
+  batch_size: 128
+  validation_split: 0.15
+  verbose: 0
+  callbacks:
+    - early_stopping: { patience: 7, min_delta: 0.0005 }
+
+evaluate:
+  batch_size: 128
+  verbose: 0

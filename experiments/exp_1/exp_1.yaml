@@ -1,0 +1,24 @@
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 50, activation: relu, use_bias: true }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.0005, nesterov: true }
+  learning_rate: 0.005
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 10
+  batch_size: 100
+  validation_split: 0.15
+  verbose: 0
+
+evaluate:
+  batch_size: 100
+  verbose: 0

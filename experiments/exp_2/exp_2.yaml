@@ -1,0 +1,25 @@
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 100, activation: relu, use_bias: true } # додано новий скритий шар на 100 нейронів
+  - dense: { units: 50, activation: relu, use_bias: true }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.001, nesterov: true } # збільшено у 2 рази
+  learning_rate: 0.01 # збільшено у 2 рази
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 30 # збільшено на 20
+  batch_size: 100
+  validation_split: 0.15
+  verbose: 0
+
+evaluate:
+  batch_size: 100
+  verbose: 0

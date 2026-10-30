@@ -1,0 +1,30 @@
+# збережено структуру мережі exp_4.yaml, додано dropout шари між ними
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 512, activation: relu, use_bias: true }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 256, activation: relu, use_bias: true }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 128, activation: relu, use_bias: true }
+  - dropout: { rate: 0.2 }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.9, nesterov: true }
+  learning_rate: 0.01
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 25
+  batch_size: 128
+  validation_split: 0.15
+  verbose: 0
+
+evaluate:
+  batch_size: 128
+  verbose: 0
