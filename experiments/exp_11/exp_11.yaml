@@ -1,0 +1,36 @@
+# збагащено архітектуру моделі: окрім наявних dropout шарів між кожним скритим шаром також додані batch_norm шарі
+layers:
+  - input: { shape: [28, 28] }
+  - flatten:
+  - dense: { units: 512, activation: leaky_relu, use_bias: true }
+  - batch_norm: { momentum: 0.99 }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 256, activation: leaky_relu, use_bias: true }
+  - batch_norm: { momentum: 0.99 }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 128, activation: leaky_relu, use_bias: true }
+  - batch_norm: { momentum: 0.99 }
+  - dropout: { rate: 0.2 }
+  - dense: { units: 10, activation: softmax }
+
+compile:
+  optimizer:
+    adagrad: { initial_accumulator_value: 0.01, epsilon: 1.0e-8 } # adagard дав найкращі серед 3-х показники навчання
+  learning_rate: 0.01
+  loss:
+    sparse_categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 30
+  batch_size: 128
+  validation_split: 0.15
+  verbose: 0
+  callbacks:
+    - early_stopping: { patience: 5, min_delta: 0.001 }
+    - reduce_on_plateau: { factor: 0.2, patience: 2, min_lr: 0.0001 } # використовується при досягненні плато помилок
+
+evaluate:
+  batch_size: 128
+  verbose: 0
