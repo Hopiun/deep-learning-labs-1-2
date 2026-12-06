@@ -1,10 +1,14 @@
-# Deep Learning Labs 1 & 2 — Declarative Keras Deserialization Engine
+# Deep Learning Lab 2 — CNN Experiments on the Deserialization Engine
 
-> **Educational Project Notice:** University laboratory works created for educational and demonstration purposes (not a production or pet project).
+> **Educational Project Notice:** University laboratory work created for educational and demonstration purposes (not a production or pet project).
 
 ## Overview
 
-Both labs share a declarative **YAML/Pydantic deserialization engine** (`Constructable`, `BaseDispatcher`) that constructs TensorFlow/Keras models, layers, optimizers, callbacks, and training pipelines directly from YAML configs.
+Extends the shared **YAML/Pydantic Keras deserialization engine** from `lab-1` to **Convolutional Neural Networks (CNNs)** and image classification experiments (`exp_1`–`exp_11`).
 
-- **`lab-1`** — Experiments investigating the impact of training tools and techniques (optimizers, learning rate schedules, regularization, dropout, batch normalization, etc.) on neural network training (`exp_1`–`exp_11`).
-- **`lab-2`** — Extends the same deserialization engine to **CNN** experiments on image datasets, adding convolutional/pooling layers, data augmentation, and transfer learning (`exp_1`–`exp_11`).
+### Key Additions on `lab-2`
+- `layers.py`, `process.py` — Extended deserialization registry with CNN and image preprocessing classes.
+- `dataset.py` — Image dataset loading pipeline (`dataset/` is excluded via `.gitignore`).
+- `augmentations.py` — Deserializable Keras data augmentation layers.
+- `transfer.py` — Transfer learning backbone wrappers.
+- `Dockerfile` — Containerized JupyterLab environment.
