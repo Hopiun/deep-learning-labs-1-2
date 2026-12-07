@@ -9,10 +9,11 @@ class EarlyStopping(BaseModel, Constructable[callbacks.EarlyStopping]):
     patience: int = Field(gt=0)
     min_delta: float = Field(gt=0)
     verbose: Literal[0, 1] = 0
+    restore_best_weights: bool = False
 
     def construct(self) -> callbacks.EarlyStopping:
         return callbacks.EarlyStopping(monitor=self.monitor, mode=self.mode, patience=self.patience,
-            min_delta=self.min_delta, verbose=self.verbose)
+            min_delta=self.min_delta, verbose=self.verbose, restore_best_weights=self.restore_best_weights)
 
 class Checkpoint(BaseModel, Constructable[callbacks.ModelCheckpoint]):
     file_path: str
@@ -24,7 +25,7 @@ class Checkpoint(BaseModel, Constructable[callbacks.ModelCheckpoint]):
 
     def construct(self) -> callbacks.ModelCheckpoint:
         return callbacks.ModelCheckpoint(filepath=self.file_path, monitor=self.monitor, mode=self.mode,
-            save_best_only=self.save_best_only, save_weights_only=self.save_weights_only, verbose=self.varbose)
+            save_best_only=self.save_best_only, save_weights_only=self.save_weights_only, verbose=self.verbose)
 
 class ReduceOnPlateau(BaseModel, Constructable[callbacks.ReduceLROnPlateau]):
     factor: float = Field(gt=0, lt=1, default=0.1)
@@ -41,12 +42,12 @@ class CallbackDispatcher(BaseDispatcher):
     _registry = {"early_stopping": EarlyStopping, "checkpoints": Checkpoint, "reduce_on_plateau": ReduceOnPlateau}
 
 class BaseProcessSettings(BaseModel):
-    batch_size: int = Field(ge=1)
+    batch_size: int = Field(ge=1, default=1)
     verbose: str | Literal[0, 1, 2] = "auto"
 
 class FitSettings(BaseProcessSettings):
     epochs: int = Field(ge=1)
-    validation_split: float = Field(ge=0, lt=1)
+    validation_split: float = Field(ge=0, lt=1, default=0.2)
     shuffle: bool = True
     callbacks: Optional[List[CallbackDispatcher]] = None
 

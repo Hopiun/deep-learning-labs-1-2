@@ -1,0 +1,36 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+layers:
+  - input: { shape: [150, 150, 3] }
+  - rescaling: {} # масштабує значення
+  - convo_2d: { filters: 16, kernel_size: 3, strides: 2, activation: relu, use_bias: true }
+  - convo_2d: { filters: 32, kernel_size: 3, strides: 2, activation: relu, use_bias: true }
+  - convo_2d: { filters: 64, kernel_size: 3, strides: 2, activation: relu, use_bias: true }
+  - flatten: {}
+  - dense: { units: 128, activation: relu, use_bias: true }
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer:
+    sgd: { momentum: 0.9, nesterov: true }
+  learning_rate: 0.01
+  loss:
+    categorical_crossentropy:
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 15
+  verbose: 0
+
+evaluate:
+  verbose: 0

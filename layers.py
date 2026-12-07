@@ -27,10 +27,17 @@ class DenseRegularizers(BaseModel):
 
 #region layers
 class InputLayer(BaseModel, Constructable[layers.InputLayer]):
-    shape: Tuple[int, Optional[int]] = Field(max_length=2)
+    shape: Tuple[int, ...]
 
     def construct(self) -> layers.InputLayer:
         return layers.Input(shape=self.shape)
+
+class RescalingLayer(BaseModel, Constructable[layers.Rescaling]):
+    scale: float = 1.0 / 255
+    offset: float = 0.0
+
+    def construct(self) -> layers.Rescaling:
+        return layers.Rescaling(scale=self.scale, offset=self.offset)
 
 class FlattenLayer(BaseModel, Constructable[layers.Flatten]):
     def construct(self) -> layers.Flatten:
@@ -59,18 +66,62 @@ class BatchNormalizationLayer(BaseModel, Constructable[layers.BatchNormalization
         return layers.BatchNormalization(momentum=self.momentum)
 #endregion
 
+class Convolutional2DLayer(BaseModel, Constructable[layers.Conv2D]):
+    filters: int = Field(gt=0)
+    kernel_size: int | Tuple[int, int] = 1
+    strides: int | Tuple[int, int] = 1
+    padding: Literal["valid", "same"] = "valid"
+    activation: str
+    use_bias: bool = False
+    regularizers: Optional[DenseRegularizers] = None
+
+    def construct(self) -> layers.Convolution2D:
+        extra = self.regularizers.kwargs() if self.regularizers else {}
+        return layers.Conv2D(filters=self.filters, kernel_size=self.kernel_size, strides=self.strides, padding=self.padding,
+            activation=self.activation, use_bias=self.use_bias, **extra)
+
+#region pooling layers
+class BasePoolingLayer(BaseModel):
+    pool_size: int | Tuple[int, int]
+    strides: Optional[int | Tuple[int, int]] = None
+    padding: Literal["valid", "same"] = "valid"
+
+class MaxPooling2DLayer(BasePoolingLayer, Constructable[layers.MaxPooling2D]):
+    def construct(self) -> layers.MaxPooling2D:
+        return layers.MaxPooling2D(pool_size=self.pool_size, strides=self.strides, padding=self.padding)
+
+class AveragePooling2DLayer(BasePoolingLayer, Constructable[layers.AveragePooling2D]):
+    def construct(self) -> layers.AveragePooling2D:
+        return layers.AveragePooling2D(pool_size=self.pool_size, strides=self.strides, padding=self.padding)
+
+class GlobalAveragePooling2DLayer(BaseModel, Constructable[layers.GlobalAveragePooling2D]):
+    def construct(self) -> layers.GlobalAveragePooling2D:
+        return layers.GlobalAveragePooling2D()
+#endregion
+
 class LayerDispatcher(BaseDispatcher):
     _registry = {
         "input": InputLayer,
+        "rescaling": RescalingLayer,
         "flatten": FlattenLayer,
         "dense": DenseLayer,
         "dropout": DropoutLayer,
-        "batch_norm": BatchNormalizationLayer
+        "batch_norm": BatchNormalizationLayer,
+
+        # new layers, related to CNN
+        "convo_2d": Convolutional2DLayer,
+        "maxpool_2d": MaxPooling2DLayer,
+        "avgpool_2d": AveragePooling2DLayer,
+        "global_avgpool_2d": GlobalAveragePooling2DLayer,
     }
 
 class LayersSetup(RootModel[List[LayerDispatcher]], Constructable[models.Sequential]):
-    def construct(self) -> models.Sequential:
-        model = models.Sequential()
+    def construct(self, model=None) -> models.Sequential:
+        if model is None:
+            model = models.Sequential()
+        elif not isinstance(model, models.Sequential):
+            model = models.Sequential([model])
+
         for layer in self.root:
             model.add(layer.construct())
         return model
