@@ -1,0 +1,45 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+layers:
+  # додано 3 maxpool шари для зменшення розмірності вихідних шарів, зберігаючи при цьому просторову інформацію
+  - input: { shape: [150, 150, 3] }
+  - rescaling: {}
+  - convo_2d: { filters: 32, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 64, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - maxpool_2d: { pool_size: 2 }
+  # додано L2 регуляризацію для найщільнішого шару
+  - convo_2d: { filters: 128, kernel_size: 3, padding: same, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.0005 } } }
+  - maxpool_2d: { pool_size: 2 }
+  - dropout: { rate: 0.2 }
+  - flatten: {}
+  - dense: { units: 128, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.001 } } }
+  - dropout: { rate: 0.5 } # додано dropout шар
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate:
+    cosine_decay: { initial: 0.001, decay_epochs: 20, alpha: 0.05 } # застосовано step decay
+  loss:
+    categorical_crossentropy: { smoothing: 0.05 }
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 20
+  verbose: 0
+  callbacks:
+    - early_stopping: { monitor: val_loss, patience: 4, min_delta: 0.001 }
+
+evaluate:
+  verbose: 0

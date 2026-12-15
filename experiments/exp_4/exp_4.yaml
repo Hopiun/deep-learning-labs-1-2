@@ -1,0 +1,47 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+layers:
+  - rescaling: {}
+  - convo_2d: { filters: 32, kernel_size: 3, padding: same, activation: relu, use_bias: false }
+  - batch_norm: {}
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 64, kernel_size: 3, padding: same, activation: relu, use_bias: false }
+  - batch_norm: {}
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 128, kernel_size: 3, padding: same, activation: relu, use_bias: false } # прибрано L2 регуляризацію
+  - batch_norm: {}
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 256, kernel_size: 3, padding: same, activation: relu, use_bias: false } # додано згортковий шар на 256 фільтрів
+  - batch_norm: {}
+  - global_avgpool_2d: {} # заміна на Flatten шар: обчислює середнє значення всіх чисел всіх матриць N каналів, отримуючи вектор N чисел
+  - dense: { units: 128, activation: relu, regularizers: { kernel: { l2: 0.0005 } } } # змінено l2
+  - dropout: { rate: 0.4 } # зменшено rate на 0.1
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate:
+    cosine_decay: { initial: 0.001, decay_epochs: 20, alpha: 0.05 }
+  loss:
+    categorical_crossentropy: { smoothing: 0.05 }
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 25
+  verbose: 0
+  callbacks:
+    # restore_best_weights - при застосуванні early_stopping зберігаються ваги за яких були найкращі значення метрик
+    - early_stopping: { monitor: val_loss, patience: 5, min_delta: 0.001, restore_best_weights: true }
+
+evaluate:
+  verbose: 0
