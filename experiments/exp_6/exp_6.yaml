@@ -1,0 +1,52 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+augmentations:
+  - input: { shape: [ 150, 150, 3 ] }
+  - random_flip: { mode: horizontal }
+  - random_rotation: { factor: 0.04 }
+  # додано 2 нові аугментації: зум та контраст
+  - random_zoom: { height_factor: 0.1 }
+  - random_contrast: { factor: 0.1 }
+
+layers:
+  - rescaling: {}
+  - convo_2d: { filters: 32, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 64, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - maxpool_2d: { pool_size: 2 }
+  - convo_2d: { filters: 128, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - avgpool_2d: { pool_size: 2 }
+  - dropout: { rate: 0.15 }
+  - convo_2d: { filters: 256, kernel_size: 3, padding: same, activation: relu, use_bias: true }
+  - global_avgpool_2d: {}
+  - dropout: { rate: 0.3 }
+  - dense: { units: 128, activation: relu, use_bias: true, regularizers: { kernel: { l2: 0.0005 } } }
+  - dropout: { rate: 0.3 }
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate:
+    cosine_decay: { initial: 0.001, decay_epochs: 25, alpha: 0.05 }
+  loss:
+    categorical_crossentropy: { smoothing: 0.05 }
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 25
+  verbose: 0
+  callbacks:
+    - early_stopping: { monitor: val_loss, patience: 5, min_delta: 0.001 }
+
+evaluate:
+  verbose: 0

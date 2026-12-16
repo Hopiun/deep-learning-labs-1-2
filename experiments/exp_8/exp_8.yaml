@@ -1,0 +1,48 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+transfer:
+  model_name: efficientnet_b0
+  weights: imagenet
+  include_top: false
+  input_shape: [150, 150, 3]
+  trainable: false
+
+# додано аугментації перед базовою моделлю
+augmentations:
+  - input: { shape: [ 150, 150, 3 ] }
+  - random_flip: { mode: horizontal }
+  - random_rotation: { factor: 0.04 }
+  - random_zoom: { height_factor: 0.1 }
+  - random_contrast: { factor: 0.1 }
+
+layers:
+  - global_avgpool_2d: {}
+  - dropout: { rate: 0.4 } # додано dropout для регуляризації
+  - dense: { units: 256, activation: relu, regularizers: { kernel: { l2: 0.0005 } } } # додано проміжний повнозв'язний шар з L2
+  - dropout: { rate: 0.3 }
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate: 0.001
+  loss: categorical_crossentropy
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 12 # збільшено на 2
+  verbose: 0
+  callbacks:
+    - early_stopping: { monitor: val_loss, patience: 4, min_delta: 0.001, restore_best_weights: true }
+
+evaluate:
+  verbose: 0

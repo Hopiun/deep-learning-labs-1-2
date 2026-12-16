@@ -1,0 +1,52 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+transfer:
+  model_name: efficientnet_b0
+  weights: imagenet
+  include_top: false
+  input_shape: [150, 150, 3]
+  trainable: true
+  unfreeze_last_n: 40 # розморожуємо лише крайні 40 шарів
+  freeze_batch_norm: true
+
+augmentations:
+  - input: { shape: [ 150, 150, 3 ] }
+  - random_flip: { mode: horizontal }
+  - random_rotation: { factor: 0.04 }
+  - random_zoom: { height_factor: 0.1 }
+  - random_contrast: { factor: 0.1 }
+
+layers:
+  - convo_2d: { filters: 256, kernel_size: 3, padding: same, activation: relu, use_bias: true } # додано власний згортковий шар після бази
+  - global_avgpool_2d: {}
+  - batch_norm: {}
+  - dropout: { rate: 0.4 }
+  - dense: { units: 128, activation: relu, use_bias: true } # зменшено з 256 до 128, прибрано L2
+  - dropout: { rate: 0.2 } # зменшено на 0.1
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate:
+    cosine_decay: { initial: 0.0001, decay_epochs: 20, alpha: 0.05 } # збільшено initial lr до 0.0001
+  loss: categorical_crossentropy
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 20
+  verbose: 0
+  callbacks:
+    - early_stopping: { monitor: val_loss, patience: 5, min_delta: 0.001 } # збільшено на 1
+
+evaluate:
+  verbose: 0

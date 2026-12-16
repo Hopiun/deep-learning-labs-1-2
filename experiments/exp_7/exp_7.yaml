@@ -1,0 +1,39 @@
+dataset:
+  directory: ./dataset/seg_train
+  labels: inferred
+  label_mode: categorical
+  color_mode: rgb
+  batch_size: 32
+  image_size: [150, 150]
+  seed: 42
+  validation_split: 0.2
+  subset: both
+
+# перехід на transfer learning: додано базову предобучену модель
+transfer:
+  model_name: efficientnet_b0
+  weights: imagenet
+  include_top: false
+  input_shape: [150, 150, 3]
+  trainable: false # повністю заморожено ваги базової моделі
+
+layers:
+  # мінімальний класифікатор
+  - global_avgpool_2d: {}
+  - dense: { units: 6, activation: softmax }
+
+compile:
+  optimizer: adam
+  learning_rate: 0.001
+  loss: categorical_crossentropy # прибрано smoothing
+  metrics:
+    - accuracy
+
+fit:
+  epochs: 10 # для швидкого навчання голови
+  verbose: 0
+  callbacks:
+    - early_stopping: { monitor: val_loss, patience: 3, min_delta: 0.001, restore_best_weights: true }
+
+evaluate:
+  verbose: 0

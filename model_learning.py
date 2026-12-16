@@ -9,6 +9,9 @@ from dataclasses import dataclass
 
 mnist = keras.datasets.mnist
 
+from dataset import *
+from transfer import *
+from augmentations import *
 from layers import *
 from compile import *
 from process import *
@@ -16,16 +19,23 @@ from process import *
 @dataclass
 class SupervisedDataset:
     x: np.ndarray | tf.Tensor | tf.data.Dataset
-    y: np.ndarray | tf.Tensor | tf.data.Dataset
+    y: Optional[np.ndarray | tf.Tensor] = None
+    val: Optional[tf.data.Dataset] = None
 
-(x_train, y_train), (x_test, y_test) = mnist.load_data()
+    @property
+    def is_tf_dataset(self) -> bool:
+        return isinstance(self.x, tf.data.Dataset)
 
-x_train, x_test = x_train / 255.0, x_test / 255.0
-
-train_dataset = SupervisedDataset(x_train, y_train)
-test_dataset = SupervisedDataset(x_test, y_test)
+###
+# (x_train, y_train), (x_test, y_test) = mnist.load_data()
+# x_train, x_test = x_train / 255.0, x_test / 255.0
+# train_dataset = SupervisedDataset(x_train, y_train)
+# test_dataset = SupervisedDataset(x_test, y_test)
 
 class LearningPipeline(BaseModel):
+    dataset: ImagesDatasetSettings
+    transfer: Optional[TransferModelSettings] = None
+    augmentations: Optional[AugmentationsSetup] = None
     layers: LayersSetup
     compile: CompileSettings
     fit: FitSettings
@@ -39,11 +49,51 @@ class LearningPipeline(BaseModel):
             data = yaml.safe_load(file)
         return cls(**data)
 
-    def prepare_model(self, x):
-        self._model = self.layers.construct()
+    def set_model(self, model):
+        if model is not None and isinstance(model, keras.Model):
+            self._model = model
+        else: raise ValueError("Expected keras.Model or keras.Model.Sequential type")
 
-        n_train = int(len(x) * (1 - self.fit.validation_split))
-        steps_per_epoch = math.ceil(n_train / self.fit.batch_size)
+    def load_datasets(self, test_directory=None) -> Tuple[SupervisedDataset, Optional[SupervisedDataset]]:
+        loaded = self.dataset.construct()
+        if isinstance(loaded, (tuple, list)):
+            train_ds, val_ds = loaded
+            train_dataset = SupervisedDataset(x=train_ds, val=val_ds)
+        else:
+            train_dataset = SupervisedDataset(x=loaded)
+
+        test_dir = test_directory or self.dataset.test_directory
+        test_dataset = None
+        if test_dir is not None:
+            test_settings = self.dataset.model_copy(update={
+                "directory": test_dir,
+                "validation_split": None,
+                "subset": None,
+                "shuffle": False,
+            })
+            test_dataset = SupervisedDataset(x=test_settings.construct())
+
+        return train_dataset, test_dataset
+
+    def try_add_augmentations(self):
+        if self.augmentations is not None:
+            self._model = self.augmentations.construct()
+
+    def try_base_on_model(self):
+        if self.transfer is not None:
+            self._model = self.transfer.construct(self._model if self.augmentations is not None else None)
+
+    def prepare_model(self, x):
+        if self._model is None:
+            self.try_add_augmentations()
+            self.try_base_on_model()
+        self._model = self.layers.construct(self._model)
+
+        if isinstance(x, tf.data.Dataset):
+            steps_per_epoch = len(x)
+        else:
+            n_train = int(len(x) * (1 - self.fit.validation_split))
+            steps_per_epoch = math.ceil(n_train / self.fit.batch_size)
 
         self._model.compile(
             optimizer=self.compile.build_optimizer(steps_per_epoch),
@@ -57,13 +107,18 @@ class LearningPipeline(BaseModel):
 
         clbks = [callback.construct() for callback in (self.fit.callbacks or [])]
 
-        history = self._model.fit(train_dataset.x, train_dataset.y,
-            batch_size=self.fit.batch_size,
-            epochs=self.fit.epochs,
-            validation_split=self.fit.validation_split,
-            shuffle=self.fit.shuffle,
-            verbose=self.fit.verbose,
-            callbacks=clbks)
+
+        if train_dataset.is_tf_dataset:
+            history = self._model.fit(train_dataset.x, epochs=self.fit.epochs, validation_data=train_dataset.val,
+                verbose=self.fit.verbose, callbacks=clbks,)
+        else:
+            history = self._model.fit(train_dataset.x, train_dataset.y,
+                batch_size=self.fit.batch_size,
+                epochs=self.fit.epochs,
+                validation_split=self.fit.validation_split,
+                shuffle=self.fit.shuffle,
+                verbose=self.fit.verbose,
+                callbacks=clbks)
 
         return self.report_train(history, self.compile.metrics)
 
@@ -99,13 +154,13 @@ class LearningPipeline(BaseModel):
         if self._model is None:
             raise ValueError("Model is not prepared/trained. Cannot evaluate.")
 
-        metrics_dict = self._model.evaluate(
-            test_dataset.x,
-            test_dataset.y,
-            batch_size=self.evaluate.batch_size,
-            verbose=self.evaluate.verbose,
-            return_dict=True
-        )
+        if test_dataset.is_tf_dataset:
+            metrics_dict = self._model.evaluate(test_dataset.x, verbose=self.evaluate.verbose, return_dict=True)
+        else:
+            metrics_dict = self._model.evaluate(test_dataset.x, test_dataset.y,
+                batch_size=self.evaluate.batch_size,
+                verbose=self.evaluate.verbose,
+                return_dict=True)
 
         return self.report_test(metrics_dict)
 
@@ -113,8 +168,8 @@ class LearningPipeline(BaseModel):
         report_data = [{"Metric": k, "Test Score": v} for k, v in metrics_dict.items()]
         return  pd.DataFrame(report_data)
 
-    def run(self, train_dataset, test_dataset):
+    def run(self, train_dataset, test_dataset=None):
         self.prepare_model(train_dataset.x)
         train_results = self.train(train_dataset)
-        test_results = self.test(test_dataset)
+        test_results = self.test(test_dataset) if test_dataset is not None else None
         return train_results, test_results
